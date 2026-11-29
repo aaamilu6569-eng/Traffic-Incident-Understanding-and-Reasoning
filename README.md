@@ -1,6 +1,8 @@
-# Traffic incident video LoRA training
+# Traffic Incident Understanding and Reasoning
 
-This public training implementation uses the settings described in Section 4.2. It uses the [official Qwen3-VL-4B-Instruct base model](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct) and the [traffic incident dataset](https://doi.org/10.57760/sciencedb.32197). LoRA weights are produced locally by the training command.
+This repository provides training code for traffic incident understanding using roadside and dashcam videos with event descriptions, question–answer pairs, and four-stage structured event analyses. It supports joint LoRA fine-tuning of Qwen3-VL-4B-Instruct with these complementary annotations for video-grounded description, question answering, and event analysis.
+
+The dataset is available through [Science Data Bank](https://doi.org/10.57760/sciencedb.32197). Training starts from the [official Qwen3-VL-4B-Instruct base model](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct).
 
 ## Setup
 
