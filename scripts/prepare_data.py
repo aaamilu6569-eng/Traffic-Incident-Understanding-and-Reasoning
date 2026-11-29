@@ -11,11 +11,14 @@ SPLITS = ("train", "val", "test")
 
 
 def read_records(path):
+    # Map your raw annotation fields to the README schema before loading here.
     with Path(path).open(encoding="utf-8") as stream:
         return [json.loads(line) for line in stream if line.strip()]
 
 
 def make_splits(records, ratios, seed):
+    # For another dataset, map clips to globally consistent recording or incident
+    # IDs before splitting. A group is the smallest unit assigned to a partition.
     groups = defaultdict(list)
     identifiers = set()
     for row in records:
@@ -31,6 +34,8 @@ def make_splits(records, ratios, seed):
     if len(groups) < len(SPLITS):
         raise ValueError("At least three independent groups are required.")
 
+    # Both camera sources are balanced by video count. Roadside is also balanced
+    # by category. Adapt these strata and the source validation for new sources.
     def strata(rows):
         counts = Counter()
         for row in rows:
@@ -53,6 +58,8 @@ def make_splits(records, ratios, seed):
         if len(order) - index == len(empty):
             candidates = [(split, ratio) for split, ratio in candidates if split in empty]
 
+        # Prefer the split with the smallest increase in normalized squared
+        # deviation from the target video counts across the affected strata.
         def cost(candidate):
             split, ratio = candidate
             return sum(
@@ -70,9 +77,10 @@ def make_splits(records, ratios, seed):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--records", type=Path, required=True)
-    parser.add_argument("--output", type=Path, default=Path("splits/generated"))
-    parser.add_argument("--config", type=Path, default=Path("configs/qwen3vl_4b_lora.yaml"))
+    parser.add_argument("--records", type=Path, required=True, help="JSONL manifest with video, source and group IDs.")
+    parser.add_argument("--output", type=Path, default=Path("splits/generated"), help="Directory for the three video ID lists.")
+    parser.add_argument("--config", type=Path, default=Path("configs/qwen3vl_4b_lora.yaml"),
+                        help="YAML defining the train/validation/test ratios and random seed.")
     args = parser.parse_args()
     config = yaml.safe_load(args.config.read_text())
     splits = make_splits(read_records(args.records), config["split_ratios"], config["seed"])

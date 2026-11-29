@@ -15,6 +15,8 @@ from transformers import AutoProcessor, Qwen3VLForConditionalGeneration, Trainer
 
 from scripts.prepare_data import read_records
 
+# Adapt these instructions if your annotation language or output format changes.
+# QA uses the question text directly from the input manifest.
 DESCRIPTION = "Describe the traffic incident, including the principal road users or objects, their actions, and the sequence of events."
 ANALYSIS = "Analyze the traffic incident in four stages: Scene Description, Abnormal Feature Analysis, Rule Comparison, and Final Judgment."
 
@@ -39,6 +41,7 @@ class VideoTasks(Dataset):
             return row, DESCRIPTION, row["description"]
         if task == 1:
             return row, ANALYSIS, row["cot"]
+        # Start at the next block of QA pairs each epoch and wrap at the end.
         offset = self.epoch * min(2, len(row["qa"])) + task - 2
         qa = row["qa"][offset % len(row["qa"])]
         return row, qa["question"], qa["answer"]
@@ -49,6 +52,8 @@ def make_collator(processor, root, sampling):
         reader = VideoReader(str(root / row["video"]))
         fps = reader.get_avg_fps()
         settings = sampling[row["source"]]
+        # For new camera sources, add an FPS and frame cap in the YAML.
+        # If the cap applies, keep coverage across the clip by spacing retained frames.
         times = np.arange(0, len(reader) / fps, 1 / settings["fps"])
         indices = np.unique(np.minimum((times * fps).astype(int), len(reader) - 1))
         cap = settings["max_frames"]
@@ -70,6 +75,8 @@ def make_collator(processor, root, sampling):
             do_sample_frames=False,
             video_metadata=[{"fps": fps, "total_num_frames": len(reader), "frames_indices": indices}],
         )
+        # Supervise only the assistant response. Video and prompt tokens
+        # remain available to the model but are excluded from the training loss.
         suffix = processor.tokenizer(completed[len(prompt):], add_special_tokens=False, return_tensors="pt")
         prefix_ids = encoding["input_ids"][0]
         input_ids = torch.cat((prefix_ids, suffix["input_ids"][0]))
@@ -109,11 +116,12 @@ class EpochTrainer(Trainer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--records", type=Path, required=True)
-    parser.add_argument("--data-root", type=Path, required=True)
-    parser.add_argument("--splits", type=Path, default=Path("splits/generated"))
-    parser.add_argument("--config", type=Path, default=Path("configs/qwen3vl_4b_lora.yaml"))
-    parser.add_argument("--output", default="outputs/lora")
+    parser.add_argument("--records", type=Path, required=True, help="JSONL manifest with one record per video.")
+    parser.add_argument("--data-root", type=Path, required=True, help="Directory that relative video paths are resolved against.")
+    parser.add_argument("--splits", type=Path, default=Path("splits/generated"), help="Directory containing train.json and val.json.")
+    parser.add_argument("--config", type=Path, default=Path("configs/qwen3vl_4b_lora.yaml"),
+                        help="YAML with model, sampling, LoRA and training settings.")
+    parser.add_argument("--output", default="outputs/lora", help="Local directory for the trained LoRA adapter.")
     args = parser.parse_args()
     config = yaml.safe_load(args.config.read_text())
     set_seed(config["seed"])
@@ -134,6 +142,8 @@ def main():
     )
     if not config["freeze_vision_and_alignment"]:
         raise ValueError("This recipe requires the visual and alignment modules to remain frozen.")
+    # If switching model families, inspect named_modules() and adapt this filter.
+    # Keep targets in the language model to leave the visual encoder and merger frozen.
     suffixes = {"q_proj", "k_proj", "v_proj", "o_proj"}
     targets = [
         name for name, module in model.named_modules()
@@ -146,6 +156,8 @@ def main():
         model, LoraConfig(task_type=TaskType.CAUSAL_LM, target_modules=targets, **config["lora"])
     )
     model.config.use_cache = False
+    # Micro-batch size is one video task per device. If you raise it, also
+    # adjust accumulation and the divisibility check to preserve the effective batch.
     training = TrainingArguments(
         output_dir=args.output,
         num_train_epochs=config["epochs"],
