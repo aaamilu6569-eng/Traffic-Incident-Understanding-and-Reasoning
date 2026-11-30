@@ -33,6 +33,8 @@ The split seed, cap handling, LoRA rank, alpha, dropout, language attention targ
 
 The [validation tool](validation_tool/) is a browser-based interface for manual quality control of traffic incident video descriptions. It allows reviewers to compare annotations against the corresponding videos, correct inaccurate descriptions, label lighting/weather and location conditions, and export the reviewed annotations to Excel.
 
+For detailed annotation review requirements and export instructions, see [Annotation Validation Instructions](validation_tool/Validation_Instructions.md).
+
 ### Usage
 
 1. Download the [tool directory](validation_tool/) (or clone/download this repository). Keep [`index.html`](validation_tool/index.html) and [`script.js`](validation_tool/script.js) in the same folder, and open `index.html` in a web browser. The original interface is in Chinese and loads SheetJS from a CDN, so internet access is needed to load that dependency.
