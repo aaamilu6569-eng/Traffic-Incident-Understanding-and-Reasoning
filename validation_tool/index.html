@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频描述校核工具</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f2f5;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            color: #333;
+        }
+        .container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1.5rem;
+            overflow-y: auto;
+        }
+        .sidebar {
+            width: 300px;
+            background-color: #fff;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid #e0e0e0;
+            overflow-y: auto;
+        }
+        .file-input-group {
+            display: flex;
+            gap: 1.5rem;
+            width: 100%;
+            padding: 1rem;
+            border-radius: 8px;
+            background-color: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            margin-bottom: 1.5rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .file-input-item {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+        .file-input-group label {
+            font-weight: 600;
+        }
+        .file-input-group input[type="file"] {
+            padding: 0.5rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .video-player-container {
+            width: 100%;
+            position: relative;
+            padding-top: 56.25%;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            background-color: #000;
+            max-width: 960px;
+        }
+        #video-player {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .description-area {
+            width: 100%;
+            margin-top: 1.5rem;
+            text-align: center;
+            max-width: 960px;
+        }
+        #description-text {
+            width: 100%;
+            height: 120px;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            font-size: 1rem;
+            line-height: 1.5;
+            resize: vertical;
+            box-sizing: border-box;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .condition-options {
+            background-color: #fff;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            margin-top: 1.5rem;
+            width: 100%;
+            max-width: 960px;
+        }
+        .condition-group {
+            margin-bottom: 1.5rem;
+        }
+        .condition-group h3 {
+            margin: 0 0 1rem 0;
+            font-size: 1.1rem;
+            color: #444;
+        }
+        .radio-group {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .radio-option input[type="radio"] {
+            margin: 0;
+        }
+        .radio-option label {
+            cursor: pointer;
+            font-size: 0.95rem;
+        }
+        .controls {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+            justify-content: center;
+            width: 100%;
+        }
+        .controls button {
+            padding: 0.75rem 1.5rem;
+            font-size: 1rem;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        #prev-btn, #next-btn {
+            background-color: #e0e0e0;
+            color: #555;
+        }
+        #prev-btn:hover, #next-btn:hover {
+            background-color: #ccc;
+        }
+        #export-btn {
+            background-color: #007bff;
+            color: #fff;
+        }
+        #export-btn:hover {
+            background-color: #0056b3;
+        }
+        .sidebar h2 {
+            margin-top: 0;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 0.5rem;
+            font-size: 1.25rem;
+            color: #444;
+        }
+        #video-list {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+        #video-list li {
+            padding: 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 0.95rem;
+            margin-bottom: 0.5rem;
+            word-break: break-all;
+        }
+        #video-list li:hover {
+            background-color: #f5f5f5;
+        }
+        #video-list li.active {
+            background-color: #e6f2ff;
+            color: #007bff;
+            font-weight: 600;
+        }
+        .status-message {
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-content">
+            <h1>视频描述校核工具</h1>
+            <div class="file-input-group">
+                <div class="file-input-item">
+                    <label for="excel-file">1. 上传标注文件 (Excel)</label>
+                    <input type="file" id="excel-file" accept=".xlsx">
+                </div>
+                <div class="file-input-item">
+                    <label for="video-files">2. 选择视频文件 (文件夹)</label>
+                    <input type="file" id="video-files" webkitdirectory directory multiple>
+                </div>
+            </div>
+            
+            <div class="video-player-container">
+                <video id="video-player" controls autoplay muted></video>
+            </div>
+            
+            <div class="description-area">
+                <textarea id="description-text" placeholder="视频描述将显示在这里，您可以进行修改..." disabled></textarea>
+            </div>
+
+            <!-- 新增的工况选择区域 -->
+            <div class="condition-options">
+                <div class="condition-group">
+                    <h3>视频所处环境</h3>
+                    <div class="radio-group">
+                        <div class="radio-option">
+                            <input type="radio" id="weather-sunny" name="weather" value="晴天">
+                            <label for="weather-sunny">白天晴天</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="weather-rainy" name="weather" value="雨天">
+                            <label for="weather-rainy">白天雨天</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="weather-night" name="weather" value="夜晚">
+                            <label for="weather-night">夜晚晴天</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="weather-night" name="weather" value="夜晚">
+                            <label for="weather-night">夜晚雨天</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="weather-unknown" name="weather" value="未知" checked>
+                            <label for="weather-unknown">未知</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="condition-group">
+                    <h3>视频所处地点</h3>
+                    <div class="radio-group">
+                        <div class="radio-option">
+                            <input type="radio" id="location-tunnel" name="location" value="隧道">
+                            <label for="location-tunnel">隧道</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="location-ramp" name="location" value="匝道">
+                            <label for="location-ramp">开放道路</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="location-unknown" name="location" value="未知" checked>
+                            <label for="location-unknown">未知</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <button id="prev-btn" disabled>上一个</button>
+                <button id="next-btn" disabled>下一个</button>
+            </div>
+            <div class="controls" style="margin-top: 2rem;">
+                <button id="export-btn" disabled>导出校核结果 (Excel)</button>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <h2>视频列表</h2>
+            <ul id="video-list">
+                <p style="text-align: center; color: #888;">请先上传文件</p>
+            </ul>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+        const excelInput = document.getElementById('excel-file');
+        const videoInput = document.getElementById('video-files');
+        const videoPlayer = document.getElementById('video-player');
+        const descriptionTextarea = document.getElementById('description-text');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const exportBtn = document.getElementById('export-btn');
+        const videoListUl = document.getElementById('video-list');
+        
+        // 获取工况选择元素
+        const weatherRadios = document.querySelectorAll('input[name="weather"]');
+        const locationRadios = document.querySelectorAll('input[name="location"]');
+
+        let videoData = [];
+        let videoFiles = [];
+        let currentVideoIndex = 0;
+        let currentVideoURL = null;
+
+        // 加载Excel文件
+        excelInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                
+                videoData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }).slice(1).map(row => ({
+                    name: row[0],
+                    originalDescription: row[1] || '',
+                    description: row[1] || '',
+                    lighting: row[2] || '未知', // 新增光照列
+                    location: row[3] || '未知',   // 新增地点列
+                    isModified: false
+                }));
+                
+                if (videoFiles.length > 0) {
+                    updateUI();
+                }
+                renderVideoList();
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // 加载视频文件
+        videoInput.addEventListener('change', (event) => {
+            videoFiles = Array.from(event.target.files);
+            if (videoData.length > 0) {
+                updateUI();
+            }
+        });
+
+        // 监听工况选择变化
+        weatherRadios.forEach(radio => {
+            radio.addEventListener('change', () => {
+                if (videoData.length > 0) {
+                    videoData[currentVideoIndex].lighting = radio.value;
+                    videoData[currentVideoIndex].isModified = true;
+                }
+            });
+        });
+
+        locationRadios.forEach(radio => {
+            radio.addEventListener('change', () => {
+                if (videoData.length > 0) {
+                    videoData[currentVideoIndex].location = radio.value;
+                    videoData[currentVideoIndex].isModified = true;
+                }
+            });
+        });
+
+        // 监听描述文本变化
+        descriptionTextarea.addEventListener('input', () => {
+            if (videoData.length > 0 && !descriptionTextarea.disabled) {
+                const currentItem = videoData[currentVideoIndex];
+                currentItem.description = descriptionTextarea.value;
+                currentItem.isModified = (currentItem.description !== currentItem.originalDescription);
+            }
+        });
+
+        // 渲染视频列表
+        function renderVideoList() {
+            videoListUl.innerHTML = '';
+            if (videoData.length === 0) {
+                videoListUl.innerHTML = '<p style="text-align: center; color: #888;">请先上传文件</p>';
+                return;
+            }
+            videoData.forEach((item, index) => {
+                const li = document.createElement('li');
+                li.textContent = item.name;
+                li.setAttribute('data-index', index);
+                li.addEventListener('click', () => {
+                    currentVideoIndex = index;
+                    updateUI();
+                });
+                videoListUl.appendChild(li);
+            });
+        }
+
+        // 更新UI
+        function updateUI() {
+            if (videoData.length === 0 || videoFiles.length === 0) {
+                const allControls = [prevBtn, nextBtn, exportBtn, descriptionTextarea];
+                allControls.forEach(control => control.disabled = true);
+                document.querySelectorAll('input[type="radio"]').forEach(radio => radio.disabled = true);
+                videoListUl.innerHTML = '<p style="text-align: center; color: #888;">请先上传文件</p>';
+                return;
+            }
+
+            const allControls = [prevBtn, nextBtn, exportBtn, descriptionTextarea];
+            allControls.forEach(control => control.disabled = false);
+            document.querySelectorAll('input[type="radio"]').forEach(radio => radio.disabled = false);
+
+            const currentItem = videoData[currentVideoIndex];
+            const videoFile = videoFiles.find(file => file.name.includes(currentItem.name));
+
+            if (currentVideoURL) {
+                URL.revokeObjectURL(currentVideoURL);
+                currentVideoURL = null;
+            }
+
+            if (videoFile) {
+                currentVideoURL = URL.createObjectURL(videoFile);
+                videoPlayer.src = currentVideoURL;
+                descriptionTextarea.value = currentItem.description;
+                
+                // 更新工况选择
+                weatherRadios.forEach(radio => {
+                    radio.checked = radio.value === currentItem.lighting;
+                });
+                locationRadios.forEach(radio => {
+                    radio.checked = radio.value === currentItem.location;
+                });
+            } else {
+                videoPlayer.src = '';
+                descriptionTextarea.value = `未找到与 "${currentItem.name}" 匹配的视频文件。`;
+            }
+
+            const listItems = videoListUl.querySelectorAll('li');
+            listItems.forEach((li, index) => {
+                li.classList.remove('active');
+                if (index === currentVideoIndex) {
+                    li.classList.add('active');
+                    li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            });
+        }
+
+        // 上一个/下一个按钮
+        prevBtn.addEventListener('click', () => {
+            currentVideoIndex = (currentVideoIndex - 1 + videoData.length) % videoData.length;
+            updateUI();
+        });
+
+        nextBtn.addEventListener('click', () => {
+            currentVideoIndex = (currentVideoIndex + 1) % videoData.length;
+            updateUI();
+        });
+
+        // 导出功能
+        exportBtn.addEventListener('click', () => {
+            const exportData = [
+                ['视频名称', '原始标注', '修改后标注结果', '光照', '地点', '是否修改'],
+                ...videoData.map(item => [
+                    item.name,
+                    item.originalDescription,
+                    item.description,
+                    item.lighting,
+                    item.location,
+                    item.isModified ? 1 : 0
+                ])
+            ];
+
+            const worksheet = XLSX.utils.aoa_to_sheet(exportData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, '视频描述_校核结果');
+            XLSX.writeFile(workbook, '视频描述_校核结果.xlsx');
+        });
+
+        // 页面卸载前清理
+        window.addEventListener('beforeunload', () => {
+            if (currentVideoURL) {
+                URL.revokeObjectURL(currentVideoURL);
+            }
+        });
+    </script>
+</body>
+</html>
